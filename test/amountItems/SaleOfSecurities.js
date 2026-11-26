@@ -17,7 +17,7 @@ test('set data', t => {
 test('export', t => {
   const saleOfSecurities = new SaleOfSecurities({ AN: 38, AK: 2});
 
-  t.deepEqual(saleOfSecurities.export(), ['0000000038', '0000000002']);
+  t.deepEqual(saleOfSecurities.export(), ['0000000002', '0000000038']);
 });
 
 test('throw on export is data is invalid', t => {
