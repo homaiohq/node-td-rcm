@@ -1,0 +1,68 @@
+name: Publish to npm
+
+# Publishes the package to the npm registry with GitHub Actions OIDC (npm trusted publishing).
+# No npm token is needed: the package's trusted publisher on npmjs.com must point at this
+# repository and this workflow file (publish.yml).
+#
+# Triggered by a v* tag push, or dispatched by hand on a v* tag.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  id-token: write # OIDC token for npm trusted publishing
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'npm'
+          registry-url: https://registry.npmjs.org
+
+      - name: Upgrade npm (trusted publishing needs npm >= 11.5.1)
+        run: npm install -g npm@latest && npm --version
+
+      - run: npm ci
+
+      - name: Check that the ref is the tag of package.json's version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ] || [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::Publish must run on tag v${version} (got ${GITHUB_REF_TYPE} ${GITHUB_REF_NAME})"
+            exit 1
+          fi
+          if npm view "$(node -p "require('./package.json').name")@${version}" version >/dev/null 2>&1; then
+            echo "::error::Version ${version} is already published"
+            exit 1
+          fi
+
+      - run: npm run lint
+
+      - run: npm run test
+
+      - run: npm run build
+
+      - run: npm run build:cjs
+
+      - name: Publish
+        run: npm publish
+
+      - name: Summary
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          echo "Published [\`${name}@${version}\`](https://www.npmjs.com/package/${name}/v/${version})" >> "$GITHUB_STEP_SUMMARY"

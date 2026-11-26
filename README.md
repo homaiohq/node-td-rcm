@@ -118,3 +118,27 @@ We only implemented what we needed:
 R3, R4 are not implemented
 
 Don't hesitate to pull-request new block ;)
+
+## Releases
+
+`.github/workflows/publish.yml` publishes to the npm registry using
+[npm trusted publishing](https://docs.npmjs.com/trusted-publishers) (GitHub Actions OIDC, no token
+stored in the repository). It runs on every `v*` tag push.
+It refuses to run on anything but the `v<package.json version>` tag, or when that version already exists on npm.
+
+One-time setup, on npmjs.com, package **Settings → Trusted Publisher → GitHub Actions**:
+
+| Field                | Value         |
+| -------------------- | ------------- |
+| Organization or user | `homaiohq`    |
+| Repository           | `node-td-rcm` |
+| Workflow filename    | `publish.yml` |
+| Environment name     | *(empty)*     |
+| Allowed actions      | `npm publish` |
+
+To cut a release, rename the `## Unreleased` section of `CHANGELOG.md` to the new version, commit, then:
+
+```sh
+npm version patch        # or minor / major; commits and creates the v* tag
+git push --follow-tags   # the tag push triggers publish.yml
+```
